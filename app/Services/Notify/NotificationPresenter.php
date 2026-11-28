@@ -15,14 +15,15 @@ final class NotificationPresenter
     }
 
     /** The ids a notification of the "property" kind can carry, and the page of the admin each belongs to */
-    public const SUBKINDS = ['property_requests', 'name_requests', 'property_reports'];
+    public const SUBKINDS = ['property_requests', 'name_requests', 'property_reports', 'facility_requests'];
 
     /** Which page of the admin a notification belongs to, when that is more exact than its kind (null: just its kind) */
     public static function subkindOf(array $d): ?string
     {
         return !empty($d['property_request_id']) ? 'property_requests'
             : (!empty($d['name_request_id']) ? 'name_requests'
-            : (!empty($d['report_id']) ? 'property_reports' : null));
+            : (!empty($d['report_id']) ? 'property_reports'
+            : (!empty($d['facility_request_id']) ? 'facility_requests' : null)));
     }
 
     public static function present(DatabaseNotification $n): array
@@ -46,6 +47,7 @@ final class NotificationPresenter
             'property_request_id' => $d['property_request_id'] ?? null,
             'name_request_id' => $d['name_request_id'] ?? null,
             'report_id'       => $d['report_id'] ?? null,
+            'facility_request_id' => $d['facility_request_id'] ?? null,
             'booking_number'  => $d['booking_number'] ?? null,
             'count'           => $d['count'] ?? null,
         ];

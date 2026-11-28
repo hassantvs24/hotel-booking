@@ -86,20 +86,35 @@ Route::middleware(['auth:sanctum', 'staff'])->prefix('admin')->group(function ()
     /*----------------------------------------------------------
     | Surroundings
     ----------------------------------------------------------*/
-    Route::apiResource('surroundings', SurroundingController::class)->except(['create', 'show', 'edit']);
+    // Shared lists: property owners can read them (to pick from), only the platform admin changes them
+    Route::apiResource('surroundings', SurroundingController::class)->except(['create', 'show', 'edit'])->middleware('admin.write');
     Route::get('surroundings/all', [SurroundingController::class, 'all']);
 
-    Route::apiResource('surrounding-places', SurroundingPlaceController::class)->except(['create', 'show', 'edit']);
+    Route::apiResource('surrounding-places', SurroundingPlaceController::class)->except(['create', 'show', 'edit'])->middleware('admin.write');
     Route::get('surrounding-places/all', [SurroundingPlaceController::class, 'all']);
 
     /*----------------------------------------------------------
     | Facilities
     ----------------------------------------------------------*/
-    Route::apiResource('facilities', FacilityController::class)->except(['create', 'show', 'edit']);
+    // Facilities and sub facilities: the admin keeps the lists, property owners only pick from them
+    Route::apiResource('facilities', FacilityController::class)->except(['create', 'show', 'edit'])->middleware('admin.write');
     Route::get('facilities/all', [FacilityController::class, 'all']);
 
-    Route::apiResource('sub-facilities', SubFacilityController::class)->except(['create', 'show', 'edit']);
+    Route::apiResource('sub-facilities', SubFacilityController::class)->except(['create', 'show', 'edit'])->middleware('admin.write');
     Route::get('sub-facilities/all', [SubFacilityController::class, 'all']);
+
+    // A facility an owner misses: the owner asks (and sees / takes back their own requests), the platform admin answers
+    Route::prefix('facility-requests')->controller(\App\Http\Controllers\API\Admin\Property\Facility\FacilityRequestController::class)->group(function () {
+        Route::post('/',      'store')->middleware('throttle:20,1');
+        Route::get('/mine',   'mine');
+        Route::delete('/{id}', 'cancel')->whereNumber('id');
+
+        Route::middleware('admin.only')->group(function () {
+            Route::get('/',                'index');
+            Route::post('/{id}/approve',   'approve')->whereNumber('id');
+            Route::post('/{id}/reject',    'reject')->whereNumber('id');
+        });
+    });
 
     /*----------------------------------------------------------
     | Reviews
@@ -254,7 +269,7 @@ Route::middleware(['auth:sanctum', 'staff'])->prefix('admin')->group(function ()
     Route::apiResource('bed-types',   BedTypeController::class  )->except(['create', 'show', 'edit']);
     Route::get('bed-types/all',   [BedTypeController::class,   'all']);
 
-    Route::apiResource('price-types', PriceTypeController::class)->except(['create', 'show', 'edit']);
+    Route::apiResource('price-types', PriceTypeController::class)->except(['create', 'show', 'edit'])->middleware('admin.write');
     Route::get('price-types/all', [PriceTypeController::class, 'all']);
 
     /*----------------------------------------------------------

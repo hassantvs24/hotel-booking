@@ -58,7 +58,7 @@ class PropertySettingController extends BaseController
         $basic = $request->has('basicInfo') ? $this->validated($request, 'basicInfo', $this->basicRules(), $request->input('basicInfo.website')) : null;
         $seo   = $basic === null && $request->has('seoInfo') ? $this->validated($request, 'seoInfo', $this->seoRules($request, $property)) : null;
         $rules = $request->has('rules') || $request->boolean('rules_submitted') ? $this->validatedRules($request) : null;
-        $facilityIds = $request->has('facility_sub_ids') || $request->boolean('facilities_submitted') ? $this->validatedFacilityIds($request) : null;
+        $facilityIds = $request->has('facility_sub_ids') || $request->boolean('facilities_submitted') ? $this->validatedFacilityIds($request, $property) : null;
         $this->validateFiles($request, $property);
 
         if (isset($basic['propertyName']) && ($why = PropertyNameService::problem($basic['propertyName']))) {
@@ -194,13 +194,22 @@ class PropertySettingController extends BaseController
         return $rows->all();
     }
 
-    private function validatedFacilityIds(Request $request): array
+    private function validatedFacilityIds(Request $request, Property $property): array
     {
         $ids = array_values(array_unique(array_map('intval', array_filter((array) $request->input('facility_sub_ids', []), 'is_numeric'))));
 
         // nothing that does not exist can be ticked
         if ($ids && FacilitySub::whereIn('id', $ids)->count() !== count($ids)) {
             throw ValidationException::withMessages(['facility_sub_ids' => ['One of the facilities no longer exists. Reload the page and try again.']]);
+        }
+
+        // A hotel lists the things of the whole hotel; the things of a room are picked on the room. One the property already has
+        // may stay (it was ticked before), but a new one has to belong to the hotel's own groups.
+        $already = $property->facilities()->pluck('facility_subs.id')->map(fn ($i) => (int) $i)->all();
+        $new     = array_values(array_diff($ids, $already));
+
+        if ($new && FacilitySub::whereIn('id', $new)->whereHas('facility', fn ($q) => $q->where('facility_for', 'Property'))->count() !== count($new)) {
+            throw ValidationException::withMessages(['facility_sub_ids' => ['One of the facilities is for a room, not for the whole hotel. Pick it on the room instead.']]);
         }
 
         return $ids;

@@ -23,12 +23,25 @@ class BedTypeRequest extends FormRequest
     {
         $modelId = $this->bed_type ?: null;
 
-        $uniqueNameRule = ($this->method() === 'PUT' && $modelId !== null)
-            ? 'unique:bed_types,name,' . $modelId
-            : 'unique:bed_types,name';
+        // A name has to be new among the types you can see: the shared ones and, for an owner, their own. The admin's names
+        // only have to differ from the other shared ones. Two owners can both have a "Queen".
+        $user = $this->user();
+
+        $uniqueName = \Illuminate\Validation\Rule::unique('bed_types', 'name')
+            ->where(fn ($q) => $q->where(function ($w) use ($user) {
+                $w->whereNull('owner_user_id');
+
+                if ($user && !$user->is_admin) {
+                    $w->orWhere('owner_user_id', $user->id);
+                }
+            }));
+
+        if ($this->method() === 'PUT' && $modelId !== null) {
+            $uniqueName->ignore($modelId);
+        }
 
         return [
-            'name'      => "required|string|max:255|{$uniqueNameRule}",
+            'name'      => ['required', 'string', 'max:255', $uniqueName],
             'capacity'  => 'required|integer',
             'total_bed'  => 'required|integer',
             'bed_size'  => 'required|integer',

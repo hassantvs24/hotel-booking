@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\OwnedByVendor;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class BedType extends Model
 {
+    use OwnedByVendor;
 
     /*----------------------------------------
      * Relationships

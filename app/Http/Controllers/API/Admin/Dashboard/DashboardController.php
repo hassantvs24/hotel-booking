@@ -31,9 +31,12 @@ class DashboardController extends BaseController
         $roomCount = $propertyIds === null
             ? Room::count()
             : Room::whereIn('property_id', $propertyIds)->count();
-        $reviewCount = $propertyIds === null
-            ? Review::count()
-            : Review::whereIn('property_id', $propertyIds)->count();
+        // One guest review is saved as several rows (one per category: staff, cleanliness...): count the reviews, not the rows.
+        // (An older row that belongs to no review counts as one.)
+        $reviewCount = (int) Review::query()
+            ->when($propertyIds !== null, fn ($q) => $q->whereIn('property_id', $propertyIds))
+            ->selectRaw("COUNT(DISTINCT COALESCE(CAST(review_submission_id AS CHAR), CONCAT('row-', id))) AS c")
+            ->value('c');
         $bookingCountsByStatus = $scoped(Booking::query())
             ->selectRaw('status, COUNT(*) as count')
             ->groupBy('status')

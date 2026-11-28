@@ -134,7 +134,8 @@ class SubFacilityController extends BaseController
 
     public function all(SubFacilityRepository $subFacilityRepository): JsonResponse
     {
-        $subFacilities = $subFacilityRepository->get();
+        // with its group, so a form can tell a room's facility from a hotel's
+        $subFacilities = $subFacilityRepository->get(['with' => ['facility:id,name,facility_for']]);
 
         $data = [
             'subFacilities' => $subFacilities

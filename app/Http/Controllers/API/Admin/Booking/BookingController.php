@@ -182,6 +182,7 @@ class BookingController extends BaseController
             'reserved'  => (clone $query)->where('status', 'reserved')->count(),
             'approved'  => (clone $query)->where('status', 'approved')->count(),
             'cancelled' => (clone $query)->where('status', 'cancelled')->count(),
+            'refunded'  => (clone $query)->where('status', 'refunded')->count(),   // paid, then cancelled and given back to the guest
             'completed' => (clone $query)->where('status', 'completed')->count(),
         ];
 

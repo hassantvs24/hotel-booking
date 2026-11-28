@@ -54,14 +54,15 @@ class RoomRequest extends FormRequest
             'gallery_order'  => 'nullable|array',
             'quantity'       => 'nullable|integer|min:1|max:20',
             'room_number'    => 'nullable|integer',   // no longer asked for
-            'room_size'      => 'required|integer',
-            'guest_capacity' => 'required|integer',
+            'room_size'      => 'required|integer|min:1|max:10000',
+            'guest_capacity' => 'required|integer|min:1|max:50',
             'total_balcony'  => 'nullable|integer|min:0',
             'total_window'   => 'nullable|integer|min:0',
             'extra_bed'       => 'nullable|integer|min:0|max:20',
             // the price of ONE extra bed for ONE night, before VAT and service charge. Blank = not sold online; 0 = free
             'extra_bed_price' => 'nullable|numeric|min:0|max:1000000',
-            'base_price'     => 'required|integer',
+            // a room is never free: 0 or less would let it be booked for nothing
+            'base_price'     => 'required|integer|min:1|max:10000000',
             // the lowest price per night at which an offer is accepted without the owner answering it (blank = off). An offer is always
             // below the room's price and at least 1% of it, so only a price in between can ever be reached.
             'auto_accept_min_price' => ['nullable', 'numeric', function ($attribute, $value, $fail) {
@@ -77,8 +78,9 @@ class RoomRequest extends FormRequest
                 }
             }],
             'notes'          => 'nullable|string',
-            'bed_type_id'    => 'required|integer|exists:bed_types,id',
-            'room_type_id'   => 'required|integer|exists:room_types,id',
+            // an owner can pick the shared types and their own, not another owner's
+            'bed_type_id'    => ['required', 'integer', $this->typeVisibleToUser('bed_types')],
+            'room_type_id'   => ['required', 'integer', $this->typeVisibleToUser('room_types')],
             'property_id'    => 'nullable|integer|exists:properties,id',
 
             // blank = use the property's rate, else the platform's. Never lower than what the admin set.
@@ -93,6 +95,20 @@ class RoomRequest extends FormRequest
      *
      * @return array<string, string>
      */
+
+    /** The type must exist and be one this user may use: any for the admin; for an owner the shared ones and their own */
+    private function typeVisibleToUser(string $table): \Illuminate\Validation\Rules\Exists
+    {
+        $user = $this->user();
+
+        return \Illuminate\Validation\Rule::exists($table, 'id')->where(function ($q) use ($user) {
+            if ($user && !$user->is_admin) {
+                $q->where(function ($w) use ($user) {
+                    $w->whereNull('owner_user_id')->orWhere('owner_user_id', $user->id);
+                });
+            }
+        });
+    }
 
     /** The property a room's name is checked against: its own on edit, else the owner's, else the one the admin picked */
     private function propertyIdForNameCheck($roomId): ?int
@@ -116,6 +132,9 @@ class RoomRequest extends FormRequest
             'vat_percent.min'            => "VAT cannot be lower than the platform rate ({$rates['vat_percent']}%).",
             'service_charge_percent.min' => "Service charge cannot be lower than the platform rate ({$rates['service_charge_percent']}%).",
             'name.unique'            => 'This property already has a room with this name.',
+            'base_price.min'         => 'The price per night must be at least 1 taka.',
+            'guest_capacity.min'     => 'Guest capacity must be at least 1.',
+            'room_size.min'          => 'The room size must be at least 1.',
             'name.required'          => 'The name field is required.',
             'name.string'            => 'The name must be a string.',
             'name.max'               => 'The name may not be greater than 255 characters.',

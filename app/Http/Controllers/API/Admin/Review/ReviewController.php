@@ -19,8 +19,9 @@ class ReviewController extends BaseController
         $query = array_merge(
             $request->only(['search', 'filters', 'order_by', 'order', 'per_page', 'page']),
             [
-                'with'     => ['reviewCategory', 'property', 'user'],
-                'where'    => [],
+                // a property owner sees the guest's name only (the platform admin sees the whole record)
+                'with'     => ['reviewCategory', 'property', auth()->user()->is_admin ? 'user' : 'user:id,name'],
+                'where'    => $this->ownReviewsOnly(),
                 'order_by' => 'id',
                 'order'    => 'DESC',
             ]
@@ -119,12 +120,26 @@ class ReviewController extends BaseController
 
     public function all(ReviewRepositroy $reviewRepository): JsonResponse
     {
-        $reviews = $reviewRepository->get();
+        $reviews = $reviewRepository->get(['where' => $this->ownReviewsOnly()]);
 
         $data = [
             'reviews' => $reviews
         ];
 
         return $this->sendSuccess($data);
+    }
+
+    /** The admin sees every review; a property owner only the reviews of their own properties */
+    private function ownReviewsOnly(): array
+    {
+        $user = auth()->user();
+
+        if ($user->is_admin) {
+            return [];
+        }
+
+        $propertyIds = $user->properties()->pluck('id');
+
+        return [fn ($q) => $q->whereIn('property_id', $propertyIds)];
     }
 }

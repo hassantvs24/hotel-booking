@@ -110,4 +110,10 @@ class PriceTypeController extends BaseController
             return $this->sendError('Price Types deletion failed.', (array)$e->getMessage());
         }
     }
+
+    /** Every price type (the route existed, the method did not: it answered with a server error) */
+    public function all(PriceTypeRepository $priceTypeRepository): JsonResponse
+    {
+        return $this->sendSuccess(['priceTypes' => $priceTypeRepository->get()]);
+    }
 }

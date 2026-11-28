@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\OwnedByVendor;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 
 class RoomType extends Model
 {
+    use OwnedByVendor;
+
     protected $with = ['icon'];
     protected $appends = ['icon_url'];
 

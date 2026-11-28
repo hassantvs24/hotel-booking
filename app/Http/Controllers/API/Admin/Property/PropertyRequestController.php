@@ -299,11 +299,14 @@ class PropertyRequestController extends BaseController
             'name'                  => $propertyRequest->property_title,
             'description'           => $propertyRequest->description,
             'property_type'         => $step1['property_type_name'] ?? null,
+            // the stars the owner chose on the application (0 or none = Unrated)
+            'property_class'        => $this->starClass($draftData['step_2']['star_rating'] ?? null),
             'lat'                   => $propertyRequest->latitude,
             'long'                  => $propertyRequest->longitude,
             'address'               => $address,
             'phone_number'          => $propertyRequest->contact_number,
             'email'                 => $propertyRequest->owner_email,
+            'currency'              => 'BDT',   // every payment is taken in BDT; without this the column stayed empty
             'check_in_time'         => $step7['check_in_time'] ?? null,
             'check_out_time'        => $step7['check_out_time'] ?? null,
             'status'                => Property::STATUS_PENDING,
@@ -343,6 +346,14 @@ class PropertyRequestController extends BaseController
         }
 
         return $property;
+    }
+
+    /** 0 stars / none = "Unrated", 1 = "1 Star", 2..7 = "N Stars" (the values the property class holds) */
+    private function starClass(mixed $stars): string
+    {
+        $n = is_numeric($stars) ? (int) $stars : 0;
+
+        return $n <= 0 ? 'Unrated' : ($n === 1 ? '1 Star' : min($n, 7) . ' Stars');
     }
 
     /**

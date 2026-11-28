@@ -34,7 +34,9 @@ class PropertyDraftController extends BaseController
         // step at a time (GET /portal/location/children) as the owner picks, so the form does not load the whole world.
         $countries = Country::select('id', 'name')->orderBy('name')->get();
 
+        // a hotel lists the things of the whole hotel (Wi-Fi, pool, parking...); the things of a room are picked on the room itself
         $facilities = FacilitySub::with('facility:id,name')
+        ->whereHas('facility', fn ($q) => $q->where('facility_for', 'Property'))
         ->select('id', 'name', 'facility_id')
         ->get();
         $rules = PropertyRule::select('id', 'rule_title', 'rule_note')->get();
@@ -118,7 +120,9 @@ class PropertyDraftController extends BaseController
             6 => $request->validate([
                 'data.distance_to_centre' => ['nullable', 'numeric', 'min:0', 'max:1000'],
             ], [
-                'data.distance_to_centre.min' => 'Enter the distance in kilometres, 0 or more.',
+                'data.distance_to_centre.min'     => 'Enter the distance in kilometres, 0 or more.',
+                'data.distance_to_centre.max'     => 'Enter the distance in kilometres, 1000 or less.',
+                'data.distance_to_centre.numeric' => 'Enter the distance in kilometres as a number, like 2.5.',
             ]),
             default => null,
         };

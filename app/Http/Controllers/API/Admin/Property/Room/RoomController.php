@@ -316,7 +316,12 @@ class RoomController extends BaseController
     }
     public function all(RoomRepository $roomRepository): JsonResponse
     {
-        $rooms = $roomRepository->get();
+        $user = auth()->user();
+
+        // the admin gets every room; a property owner only the rooms of their own properties
+        $rooms = $roomRepository->get([
+            'where' => $user->is_admin ? [] : [fn ($q) => $q->whereIn('property_id', $user->properties()->pluck('id'))],
+        ]);
 
         $data = [
             'rooms' => $rooms
@@ -326,6 +331,12 @@ class RoomController extends BaseController
 
     public function showDetails(Room $room): JsonResponse
     {
+        $user = auth()->user();
+
+        if (!$user->is_admin && !$user->properties()->where('id', $room->property_id)->exists()) {
+            return $this->sendError('Room not found.', [], 404);
+        }
+
         $rooms = $room->load([
             'primaryImage',
             'images',

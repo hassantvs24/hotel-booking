@@ -4,6 +4,8 @@ namespace App\Http\Controllers\API\Admin\Property\Room;
 
 use App\Http\Controllers\BaseController;
 use App\Http\Requests\Admin\Room\RoomTypeRequest;
+use App\Models\Room;
+use App\Models\RoomType;
 use App\Repositories\Admin\RoomTypeRepository;
 use App\Traits\MediaMan;
 use Illuminate\Http\JsonResponse;
@@ -19,17 +21,21 @@ class RoomTypeController extends BaseController
     public function index(Request $request, RoomTypeRepository $typeRepository): JsonResponse
     {
 
+        $user = auth()->user();
+
         $query = array_merge(
             $request->only(['search', 'filters', 'order_by', 'order', 'per_page', 'page']),
             [
-                'with'     => [],
-                'where'    => [],
+                'with'     => ['owner'],
+                // an owner sees the shared types and their own; the admin sees all
+                'where'    => [fn ($q) => $q->visibleTo($user)],
                 'order_by' => 'id',
                 'order'    => 'DESC',
             ]
         );
 
         $roomTypes = $typeRepository->paginate($query);
+        $roomTypes->getCollection()->each(fn (RoomType $type) => $type->markFor($user));
 
         return $this->sendSuccess(['roomTypes' => $roomTypes]);
     }
@@ -49,7 +55,10 @@ class RoomTypeController extends BaseController
     {
 
         try {
-            $roomTypes = $typeRepository->create($request->only('name', 'notes'));
+            // the admin's types are shared by every hotel; an owner's belong to the owner
+            $roomTypes = $typeRepository->create(array_merge($request->only('name', 'notes'), [
+                'owner_user_id' => auth()->user()->is_admin ? null : auth()->id(),
+            ]));
 
             if ($request->hasFile('icon')) {
                 $icon = $this->storeFile($request->file('icon'), 'room_types');
@@ -91,6 +100,11 @@ class RoomTypeController extends BaseController
     {
         try {
             $roomType = $typeRepository->getModel($roomType);
+
+            if (!$roomType->canBeChangedBy(auth()->user())) {
+                return $this->sendError('This room type is shared by every hotel, so only the platform admin can change it.', [], 403);
+            }
+
             $typeRepository->update($request->only(['name', 'notes']), $roomType);
 
             if (!$request->hasFile('icon') && $request->input('remove_icon')) {
@@ -126,6 +140,17 @@ class RoomTypeController extends BaseController
         try {
             $roomTypes = $typeRepository->getModel($roomTypes);
 
+            if (!$roomTypes->canBeChangedBy(auth()->user())) {
+                return $this->sendError('This room type is shared by every hotel, so only the platform admin can delete it.', [], 403);
+            }
+
+            // a type that rooms still use stays: those rooms would lose their type
+            $inUse = Room::where('room_type_id', $roomTypes->id)->count();
+
+            if ($inUse > 0) {
+                return $this->sendError("This room type is used by {$inUse} room" . ($inUse === 1 ? '' : 's') . ' and cannot be deleted. Change the type of those rooms first.', [], 422);
+            }
+
             if ($roomTypes->icon()->exists()) {
                 $this->deleteFile($roomTypes->icon->name, 'room_types');
                 $roomTypes->icon()->delete();
@@ -141,7 +166,7 @@ class RoomTypeController extends BaseController
     }
     public function all(RoomTypeRepository $roomTypeRepository): JsonResponse
     {
-        $roomTypes = $roomTypeRepository->get();
+        $roomTypes = $roomTypeRepository->get(['where' => [fn ($q) => $q->visibleTo(auth()->user())]]);
 
         $data = [
             'roomTypes' => $roomTypes
