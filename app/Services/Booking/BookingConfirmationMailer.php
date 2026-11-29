@@ -3,6 +3,7 @@
 namespace App\Services\Booking;
 
 use App\Mail\BookingConfirmedMail;
+use App\Mail\OwnerBookingReceivedMail;
 use App\Models\Booking;
 use App\Models\BookingGroup;
 use App\Models\RoomRequest;
@@ -31,13 +32,62 @@ class BookingConfirmationMailer
         try {
             $data = self::build($subject);
 
-            if (!$data || !filled($data['email'])) {
+            if ($data && filled($data['email'])) {
+                Mail::to($data['email'], $data['guest_name'])->send(new BookingConfirmedMail($data));
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Booking confirmation email was not sent: ' . $e->getMessage());
+        }
+
+        // The hotel owner is told too, in its own try: the guest email and the owner email never affect each other,
+        // and neither can ever break the payment that called this.
+        self::sendOwnerCopies($subject);
+    }
+
+    /**
+     * "New booking at your property" — one email to each hotel owner whose room was booked in this payment.
+     * A group can hold rooms of more than one property, so the rooms are grouped by owner first.
+     */
+    public static function sendOwnerCopies(Booking|BookingGroup $subject): void
+    {
+        try {
+            $isGroup  = $subject instanceof BookingGroup;
+            $bookings = $isGroup ? $subject->bookings : new EloquentCollection([$subject]);
+
+            if ($bookings->isEmpty()) {
                 return;
             }
 
-            Mail::to($data['email'], $data['guest_name'])->send(new BookingConfirmedMail($data));
+            $bookings->load(['room.property.user', 'user']);
+
+            $guestName = $bookings->first()->user?->name ?: 'A guest';
+            $reference = $isGroup ? $subject->group_ref : $bookings->first()->booking_number;
+
+            $byOwner = $bookings->groupBy(fn (Booking $b) => $b->room?->property?->user?->id);
+
+            foreach ($byOwner as $ownerId => $ownerBookings) {
+                $owner = $ownerBookings->first()->room?->property?->user;
+
+                if (!$ownerId || !$owner || !filled($owner->email)) {
+                    continue;
+                }
+
+                try {
+                    Mail::to($owner->email, $owner->name)->send(new OwnerBookingReceivedMail([
+                        'owner_name' => $owner->name ?: 'Host',
+                        'guest_name' => $guestName,
+                        'reference'  => $reference,
+                        'lines'      => $ownerBookings->map(fn (Booking $b) => self::line($b))->values()->all(),
+                        'total'      => (float) $ownerBookings->sum('amount'),
+                        'panel_url'  => rtrim((string) config('app.admin_url'), '/') . '/bookings',
+                        'app_name'   => 'Oystay',
+                    ]));
+                } catch (\Throwable $e) {
+                    Log::warning('Owner new-booking email was not sent: ' . $e->getMessage());
+                }
+            }
         } catch (\Throwable $e) {
-            Log::warning('Booking confirmation email was not sent: ' . $e->getMessage());
+            Log::warning('Owner new-booking emails could not be prepared: ' . $e->getMessage());
         }
     }
 
