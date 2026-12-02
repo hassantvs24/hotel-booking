@@ -86,6 +86,7 @@ class BidAlerts
             }
 
             $guest->notify(new BidStatusNotification($bid, $event, 'guest', ['minutes' => $minutes]));
+            BidMailer::maybeSend($guest, $bid, $event, 'guest', ['minutes' => $minutes]);
             $sent = true;
         });
 
@@ -126,6 +127,7 @@ class BidAlerts
     {
         if ($audience !== 'admin') {
             $user->notify(new BidStatusNotification($bid, $event, $audience));
+            BidMailer::maybeSend($user, $bid, $event, $audience);   // the email side (guest + owner), money/time-critical moments only
 
             return;
         }
