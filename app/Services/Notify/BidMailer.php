@@ -75,8 +75,8 @@ class BidMailer
             'offer'     => (float) ($bid->discount_price ?? 0),
             'counter'   => (float) ($bid->counter_price ?? 0),
             'agreed'    => in_array($event, ['accepted', 'auto_accepted', 'counter_accepted'], true) ? $agreed : 0,
-            // only a brand-new offer carries an "N of 3" — a counter or a reminder is the same offer, not a new one
-            'bid_label' => $event === 'submitted' ? 'Offer ' . max(1, (int) $bid->bid_number) . ' of ' . RoomRequest::MAX_BIDS : null,
+            // every offer email shows which of the guest's offers it is about (the subject carries it too, via BidMessages)
+            'bid_label' => ($isGuest ? 'Your offer ' : 'Offer ') . max(1, (int) $bid->bid_number) . ' of ' . RoomRequest::MAX_BIDS,
             'highlight' => $highlight,
             'pay_total' => $payTotal,
             'cta_url'   => $isGuest ? $frontend . '/profile/my-bids' : $adminUrl . '/bids',
@@ -102,8 +102,8 @@ class BidMailer
                 'Your accepted offer will be released in about ' . ($more['minutes'] ?? 30) . ' minutes if payment is not made. ' . $payNote,
                 (float) $subtotal,
             ],
-            'countered' => ['The hotel sent a counter offer', '&#8646;', 'View &amp; respond', '', 0],
-            'counter_expiring' => ['Respond soon to the counter offer', '&#9203;', 'View &amp; respond',
+            'countered' => ['The hotel sent a counter offer', '&#8646;', 'View & respond', '', 0],
+            'counter_expiring' => ['Respond soon to the counter offer', '&#9203;', 'View & respond',
                 'The counter offer ends in about ' . ($more['minutes'] ?? 60) . ' minutes. Answer it before it lapses.', 0],
             'declined' => ['Your offer was declined', '&#10007;', 'Make another offer', '', 0],
             'expired' => ['Your offer expired', '&#8987;', 'Try again', '', 0],

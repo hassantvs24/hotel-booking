@@ -17,6 +17,7 @@
     :heading="$d['heading']"
     :intro="$d['message']"
     :icon="$d['icon'] ?? ''"
+    :message="$message ?? null"
     :footerNote="$d['is_guest']
         ? 'You are receiving this because you made an offer on Oystay.'
         : 'You are receiving this because a guest made an offer on your property.'">

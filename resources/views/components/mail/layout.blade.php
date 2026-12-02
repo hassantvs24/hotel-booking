@@ -7,6 +7,7 @@
     'refLabel'  => 'Reference',
     'footerNote'=> '',          // small grey line below the card
     'copyText'  => null,        // override the copyright wording inside the card footer
+    'message'   => null,        // the mail message, forwarded so the footer can embed the Infinity logo inline
 ])
 @php
     // Oystay palette — the one place the email colours live
