@@ -79,6 +79,17 @@ class SocialiteController extends BaseController
                 $user->forceFill(['email_verified_at' => now()]);
             }
             $user->save();
+
+            // A warm hello for a brand-new social sign-up (never breaks sign-in). No verification email here:
+            // the provider is the account's door, and a Google-verified address is already confirmed above.
+            try {
+                \Illuminate\Support\Facades\Mail::to($user->email, $user->name)->send(new \App\Mail\WelcomeMail([
+                    'guest'    => $user->name ?: 'there',
+                    'home_url' => rtrim((string) config('app.frontend_url'), '/'),
+                ]));
+            } catch (\Throwable $e) {
+                Log::warning('Welcome email was not sent for social sign-up ' . $user->id . ': ' . $e->getMessage());
+            }
         }
 
         $token = $user->createToken('auth_token')->plainTextToken;

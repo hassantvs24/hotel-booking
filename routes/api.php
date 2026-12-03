@@ -1,6 +1,7 @@
 <?php
 
 //use App\Http\Controllers\API\Payment\SslCommerzPaymentController;
+use App\Http\Controllers\API\Portal\Auth\EmailVerificationController;
 use App\Http\Controllers\API\Portal\Auth\LoginController;
 use App\Http\Controllers\API\Portal\Auth\PasswordResetController;
 use App\Http\Controllers\API\Portal\Auth\ProfileController;
@@ -22,6 +23,11 @@ Route::prefix('auth')->group(function () {
     Route::post('register', [RegisterController::class, 'register'])->middleware('throttle:10,1');
     Route::post('login', [LoginController::class, 'login']);
     Route::middleware('auth:sanctum')->post('logout', [LoginController::class, 'logout']);
+
+    // Email verification: the link in the email lands on the guest site, which posts the signed fields here.
+    // A signed-in guest can ask for a fresh link. Nothing is blocked for an unverified account (yet).
+    Route::post('verify-email', [EmailVerificationController::class, 'verify'])->middleware('throttle:10,1');
+    Route::middleware('auth:sanctum')->post('email/resend-verification', [EmailVerificationController::class, 'resend'])->middleware('throttle:6,1');
 
     Route::prefix('profile/update')->middleware(['auth:sanctum'])->group(function () {
         Route::post('personal-info', [ProfileController::class, 'updatePersonalInfo']);

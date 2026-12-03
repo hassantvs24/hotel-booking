@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -13,7 +14,7 @@ use NotificationChannels\WebPush\HasPushSubscriptions;
 use Spatie\Permission\Traits\HasPermissions;
 use Spatie\Permission\Traits\HasRoles;
 
-class User extends Authenticatable
+class User extends Authenticatable implements MustVerifyEmail
 {
     // SoftDeletes: deleting a user hides the account but keeps their bookings, payments, reviews and agreements.
     // (A real delete would make the database erase all of those, and an owner's properties, with it.)
@@ -107,6 +108,23 @@ class User extends Authenticatable
     {
         try {
             app(\Illuminate\Contracts\Notifications\Dispatcher::class)->send($this, $instance);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    /**
+     * Confirm-your-email: our branded mail with a link that lands on the guest site (see EmailVerificationLink).
+     * Replaces Laravel's default notification. A send failure is logged, never thrown, so it cannot break sign-up.
+     */
+    public function sendEmailVerificationNotification(): void
+    {
+        try {
+            \Illuminate\Support\Facades\Mail::to($this->email, $this->name)->send(new \App\Mail\VerifyEmailMail([
+                'guest'      => $this->name ?: 'there',
+                'verify_url' => \App\Services\Auth\EmailVerificationLink::urlFor($this),
+                'minutes'    => \App\Services\Auth\EmailVerificationLink::ttlMinutes(),
+            ]));
         } catch (\Throwable $e) {
             report($e);
         }
