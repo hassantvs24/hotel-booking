@@ -65,6 +65,19 @@ class BookingAlerts
                         type: 'booking_released', title: $title, message: $body, icon: 'bx-time-five', color: 'amber',
                         extra: $key + ['body' => $body, 'url' => $url, 'booking_number' => $number, 'always' => true], channel: 'admin',
                     )));
+
+                    // the guest also gets an email (once per booking/cart — we only reach here when a new bell went out)
+                    if ($audience === 'guest' && filled($user->email)) {
+                        $this->safely(fn () => \Illuminate\Support\Facades\Mail::to($user->email, $user->name)->send(new \App\Mail\BookingReleasedMail([
+                            'guest'          => $user->name ?: 'there',
+                            'hotel'          => $hotel,
+                            'room'           => $room,
+                            'dates'          => $dates,
+                            'booking_number' => $number,
+                            'minutes'        => $minutes,
+                            'rebook_url'     => rtrim((string) config('app.frontend_url'), '/') . '/profile/bookings',
+                        ])));
+                    }
                 }
             }
         } catch (Throwable $e) {

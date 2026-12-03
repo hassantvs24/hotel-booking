@@ -10,6 +10,7 @@ use App\Models\ReviewSubmission;
 use App\Models\RoomRequest;
 use App\Models\User;
 use App\Notifications\Admin\AdminNotification;
+use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Throwable;
@@ -70,7 +71,53 @@ class VendorAlerts
             $this->tell($this->team($property), 'refund', $line[0],
                 "Booking #{$booking->booking_number}: the refund{$money} for " . ($refund->user?->name ?: 'the guest') . " was {$line[1]}.",
                 ['property_id' => $property->id, 'refund_request_id' => $refund->id, 'booking_number' => $booking->booking_number]);
+
+            // the same update also goes out by email to the property's people and the admins (bell shows the figure; so do we)
+            $base = [
+                'status_label'   => $line[0],
+                'status_key'     => $refund->status,
+                'hotel'          => $property->name,
+                'room'           => $booking->room?->name,
+                'guest'          => $refund->user?->name ?: 'the guest',
+                'dates'          => $this->dates($booking->checkin ?? null, $booking->checkout ?? null),
+                'amount_text'    => $refund->status === RefundRequest::STATUS_REJECTED ? null : 'BDT ' . number_format($amount),
+                'refund_number'  => $refund->refund_number,
+                'booking_number' => $booking->booking_number,
+                'dashboard_url'  => rtrim((string) config('app.admin_url'), '/') . '/dashboard',
+            ];
+
+            foreach ($this->watchers($property) as $watcher) {
+                if (!filled($watcher->email)) {
+                    continue;
+                }
+
+                try {
+                    \Illuminate\Support\Facades\Mail::to($watcher->email, $watcher->name)
+                        ->send(new \App\Mail\RefundStatusMail($base + ['is_admin' => (bool) $watcher->is_admin]));
+                } catch (Throwable $e) {
+                    report($e);   // one bad send must not stop the rest, nor the refund
+                }
+            }
         });
+    }
+
+    /** Short "20–22 Dec" range, blank when a date is missing (used by the refund email) */
+    private function dates($in, $out): string
+    {
+        try {
+            if (!$in || !$out) {
+                return '';
+            }
+
+            $a = Carbon::parse($in);
+            $b = Carbon::parse($out);
+
+            return $a->isSameMonth($b) && $a->year === $b->year
+                ? $a->format('j') . '–' . $b->format('j M')
+                : $a->format('j M') . '–' . $b->format('j M');
+        } catch (Throwable) {
+            return '';
+        }
     }
 
     public function payoutPaid(PayoutStatement $statement): void
@@ -110,10 +157,16 @@ class VendorAlerts
         });
     }
 
-    /** Guests arriving tomorrow at one property: one line for the whole property, not one per guest */
-    public function arrivingTomorrow(Property $property, Collection $bookings): void
+    /**
+     * Guests arriving tomorrow at one property: one line for the whole property, not one per guest.
+     * Returns the users who were newly told this run (empty when everyone already heard today),
+     * so the caller can email exactly those — the once-a-day guard lives here, not in the mailer.
+     */
+    public function arrivingTomorrow(Property $property, Collection $bookings): Collection
     {
-        $this->safely(function () use ($property, $bookings) {
+        $told = collect();
+
+        $this->safely(function () use ($property, $bookings, $told) {
             if ($bookings->isEmpty()) {
                 return;
             }
@@ -133,8 +186,12 @@ class VendorAlerts
 
                 $this->tell(collect([$user]), 'reminder', $n === 1 ? '1 guest arrives tomorrow' : "{$n} guests arrive tomorrow",
                     "{$property->name}: {$shown}.", ['property_id' => $property->id, 'count' => $n]);
+
+                $told->push($user);
             }
         });
+
+        return $told;
     }
 
     /** The platform admin: one line a day, for all hotels together (the hotels' own people get their own line) */

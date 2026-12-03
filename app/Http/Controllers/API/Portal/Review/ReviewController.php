@@ -96,6 +96,7 @@ class ReviewController extends BaseController
         $this->ratingService->recalculate($submission->booking->room->property);
 
         app(\App\Services\Notify\VendorAlerts::class)->review($submission);
+        \App\Services\Notify\ReviewMailer::sendNewReview($submission);   // the owner also gets an email
 
         return $this->sendSuccess(
             $submission->load(['categoryRatings.reviewCategory']),

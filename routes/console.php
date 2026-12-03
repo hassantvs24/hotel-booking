@@ -26,6 +26,9 @@ Schedule::job(new \App\Jobs\ExpireRoomRequests)->everyFiveMinutes();
 Schedule::call(fn () => app(\App\Services\Notify\GuestMessageMailer::class)->catchUp())->name('guest-message-catch-up')->everyMinute()->withoutOverlapping(5);
 Schedule::call(fn () => \App\Jobs\SendVendorReminders::dispatchSync())->name('vendor-reminders')->everyFiveMinutes()->withoutOverlapping(10);
 
+// "How was your stay?" — one email per booking a day or two after checkout (dispatchSync: no queue worker needed)
+Schedule::call(fn () => \App\Jobs\SendReviewRequests::dispatchSync())->name('review-requests')->dailyAt('10:00')->withoutOverlapping(30);
+
 // Empty property drafts (nothing typed) left alone for 3 days; a draft with the owner's own content is never removed here
 Schedule::job(new \App\Jobs\DeleteEmptyDrafts)->dailyAt('03:30');
 

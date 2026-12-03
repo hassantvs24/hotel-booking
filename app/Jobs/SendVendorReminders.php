@@ -80,16 +80,21 @@ class SendVendorReminders
 
         foreach ($groups as $propertyId => $list) {
             if ($propertyId && ($property = Property::find($propertyId))) {
-                $alerts->arrivingTomorrow($property, $list);
+                // the bell returns the people newly told today; email exactly those (so the email is once a day too)
+                $newlyTold = $alerts->arrivingTomorrow($property, $list);
+                foreach ($newlyTold as $user) {
+                    \App\Services\Notify\ArrivalMailer::owner($user, $property, $list);
+                }
             }
         }
 
         $alerts->arrivingTomorrowEverywhere($bookings->count(), $groups->count());
 
-        // and the guests themselves hear that their stay starts tomorrow (once each; a bell only)
+        // and the guests themselves hear that their stay starts tomorrow (bell, plus one email per booking)
         $guests = app(\App\Services\Notify\GuestAlerts::class);
         foreach ($bookings as $booking) {
             $guests->arrivalReminder($booking);
+            \App\Services\Notify\ArrivalMailer::guest($booking);
         }
 
         return $bookings->count();
