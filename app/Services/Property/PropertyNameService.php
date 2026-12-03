@@ -7,6 +7,7 @@ use App\Models\PropertyNameRequest;
 use App\Models\User;
 use App\Notifications\Admin\AdminNotification;
 use App\Services\Location\LocationImporter;
+use App\Services\Notify\PropertyNameMailer;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -118,6 +119,7 @@ class PropertyNameService
             $request->update(['status' => 'approved', 'decided_by' => $admin->id, 'decided_at' => now()]);
 
             $this->tell($request, 'Your new name was approved', '"' . $request->old_name . '" is now "' . $request->new_name . '"', 'green');
+            PropertyNameMailer::decision($request, true);
 
             return $request;
         });
@@ -140,6 +142,7 @@ class PropertyNameService
 
             $this->log->record(Property::findOrFail($request->property_id), $admin, 'basic', 'name_request', 'Name change turned down', $request->old_name, $request->new_name, 'event', ['request_id' => $request->id, 'reason' => $reason]);
             $this->tell($request, 'Your new name was not accepted', '"' . $request->new_name . '": ' . $reason, 'red');
+            PropertyNameMailer::decision($request, false);
 
             return $request;
         });

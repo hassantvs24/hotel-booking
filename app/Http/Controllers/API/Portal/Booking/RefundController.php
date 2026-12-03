@@ -115,6 +115,7 @@ class RefundController extends BaseController
             $event = new RefundRequested($refund);
             event($event);
             $event->notifyAll();
+            \App\Services\Notify\RefundRequestMailer::toAdmins($refund);
         } catch (\Throwable $e) {
             Log::warning('Refund request notification failed: ' . $e->getMessage());
         }
