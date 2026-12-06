@@ -5,11 +5,11 @@ namespace App\Services\Notify;
 use App\Mail\GuestMessageMail;
 use App\Models\ChatConversation;
 use App\Models\ChatMessage;
+use App\Support\Mail\DeferMail;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -120,7 +120,7 @@ class GuestMessageMailer
                 return false;
             }
 
-            Mail::to($data['email'], $data['guest_name'])->send(new GuestMessageMail($data));
+            DeferMail::send($data['email'], $data['guest_name'], new GuestMessageMail($data));
 
             return true;
         } catch (Throwable $e) {

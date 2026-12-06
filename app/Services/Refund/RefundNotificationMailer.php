@@ -4,9 +4,9 @@ namespace App\Services\Refund;
 
 use App\Mail\RefundCompletedMail;
 use App\Models\RefundRequest;
+use App\Support\Mail\DeferMail;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 
 /**
  * The "Your refund is complete" email.
@@ -47,7 +47,7 @@ class RefundNotificationMailer
                 $data['completed_at'] = Carbon::parse($refund->processed_at ?? now())->setTimezone(self::TIMEZONE)->format('d M Y, g:i A');
             }
 
-            Mail::to($data['email'], $data['guest_name'])->send(new RefundCompletedMail($data));
+            DeferMail::send($data['email'], $data['guest_name'], new RefundCompletedMail($data));
         } catch (\Throwable $e) {
             Log::warning('Refund email was not sent: ' . $e->getMessage());
         }

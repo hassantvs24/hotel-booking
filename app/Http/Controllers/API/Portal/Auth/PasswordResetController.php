@@ -5,6 +5,7 @@ namespace App\Http\Controllers\API\Portal\Auth;
 use App\Http\Controllers\BaseController;
 use App\Mail\PasswordResetMail;
 use App\Models\User;
+use App\Support\Mail\DeferMail;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -48,7 +49,7 @@ class PasswordResetController extends BaseController
                     $base = rtrim((string) config($isAdminApp ? 'app.admin_url' : 'app.frontend_url'), '/');
                     $url  = $base . '/reset-password?' . http_build_query(['token' => $token, 'email' => $user->email]);
 
-                    Mail::to($user->email, $user->name)->send(new PasswordResetMail(
+                    DeferMail::send($user->email, $user->name, new PasswordResetMail(
                         $user->name ?: 'there',
                         $url,
                         (int) config('auth.passwords.users.expire', 60),

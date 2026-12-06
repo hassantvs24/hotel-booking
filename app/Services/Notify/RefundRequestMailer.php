@@ -5,9 +5,9 @@ namespace App\Services\Notify;
 use App\Mail\NewRefundRequestMail;
 use App\Models\RefundRequest;
 use App\Models\User;
+use App\Support\Mail\DeferMail;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 
 /**
  * The email every admin gets when a guest submits a new refund request.
@@ -34,7 +34,7 @@ class RefundRequestMailer
                     if (!filled($admin->email)) {
                         return;
                     }
-                    Mail::to($admin->email, $admin->name)->send(new NewRefundRequestMail($data));
+                    DeferMail::send($admin->email, $admin->name, new NewRefundRequestMail($data));
                 });
         } catch (\Throwable $e) {
             Log::warning('New-refund-request admin email was not sent for refund ' . $refund->id . ': ' . $e->getMessage());

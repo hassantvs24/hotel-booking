@@ -8,10 +8,10 @@ use App\Models\Booking;
 use App\Models\BookingGroup;
 use App\Models\RoomRequest;
 use App\Services\Refund\RefundPolicyService;
+use App\Support\Mail\DeferMail;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 
 /**
  * The "Your booking is confirmed" email.
@@ -33,7 +33,7 @@ class BookingConfirmationMailer
             $data = self::build($subject);
 
             if ($data && filled($data['email'])) {
-                Mail::to($data['email'], $data['guest_name'])->send(new BookingConfirmedMail($data));
+                DeferMail::send($data['email'], $data['guest_name'], new BookingConfirmedMail($data));
             }
         } catch (\Throwable $e) {
             Log::warning('Booking confirmation email was not sent: ' . $e->getMessage());
@@ -72,19 +72,15 @@ class BookingConfirmationMailer
                     continue;
                 }
 
-                try {
-                    Mail::to($owner->email, $owner->name)->send(new OwnerBookingReceivedMail([
-                        'owner_name' => $owner->name ?: 'Host',
-                        'guest_name' => $guestName,
-                        'reference'  => $reference,
-                        'lines'      => $ownerBookings->map(fn (Booking $b) => self::line($b))->values()->all(),
-                        'total'      => (float) $ownerBookings->sum('amount'),
-                        'panel_url'  => rtrim((string) config('app.admin_url'), '/') . '/bookings',
-                        'app_name'   => 'Oystay',
-                    ]));
-                } catch (\Throwable $e) {
-                    Log::warning('Owner new-booking email was not sent: ' . $e->getMessage());
-                }
+                DeferMail::send($owner->email, $owner->name, new OwnerBookingReceivedMail([
+                    'owner_name' => $owner->name ?: 'Host',
+                    'guest_name' => $guestName,
+                    'reference'  => $reference,
+                    'lines'      => $ownerBookings->map(fn (Booking $b) => self::line($b))->values()->all(),
+                    'total'      => (float) $ownerBookings->sum('amount'),
+                    'panel_url'  => rtrim((string) config('app.admin_url'), '/') . '/bookings',
+                    'app_name'   => 'Oystay',
+                ]));
             }
         } catch (\Throwable $e) {
             Log::warning('Owner new-booking emails could not be prepared: ' . $e->getMessage());

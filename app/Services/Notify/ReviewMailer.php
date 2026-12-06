@@ -4,10 +4,10 @@ namespace App\Services\Notify;
 
 use App\Mail\NewReviewMail;
 use App\Models\ReviewSubmission;
+use App\Support\Mail\DeferMail;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 
 /**
  * The email a hotel owner gets when a guest leaves a review. The bell/real-time alert is sent by
@@ -44,7 +44,7 @@ class ReviewMailer
                 $scores = [];
             }
 
-            Mail::to($owner->email, $owner->name)->send(new NewReviewMail([
+            DeferMail::send($owner->email, $owner->name, new NewReviewMail([
                 'hotel'   => $property->name ?: 'your property',
                 'room'    => $booking?->room?->name,
                 'dates'   => $booking ? Carbon::parse($booking->checkin)->format('d M Y') . ' → ' . Carbon::parse($booking->checkout)->format('d M Y') : null,

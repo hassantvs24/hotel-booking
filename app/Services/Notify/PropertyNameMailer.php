@@ -4,8 +4,8 @@ namespace App\Services\Notify;
 
 use App\Mail\PropertyNameDecisionMail;
 use App\Models\PropertyNameRequest;
+use App\Support\Mail\DeferMail;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 
 /**
  * The email an owner gets when the admin approves or turns down a property name change they asked for.
@@ -23,7 +23,7 @@ class PropertyNameMailer
                 return;
             }
 
-            Mail::to($owner->email, $owner->name)->send(new PropertyNameDecisionMail([
+            DeferMail::send($owner->email, $owner->name, new PropertyNameDecisionMail([
                 'approved' => $approved,
                 'guest'    => $owner->name ?: 'there',
                 'old_name' => $request->old_name,

@@ -119,15 +119,12 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function sendEmailVerificationNotification(): void
     {
-        try {
-            \Illuminate\Support\Facades\Mail::to($this->email, $this->name)->send(new \App\Mail\VerifyEmailMail([
-                'guest'      => $this->name ?: 'there',
-                'verify_url' => \App\Services\Auth\EmailVerificationLink::urlFor($this),
-                'minutes'    => \App\Services\Auth\EmailVerificationLink::ttlMinutes(),
-            ]));
-        } catch (\Throwable $e) {
-            report($e);
-        }
+        // Deferred past the response (DeferMail): a slow/dead mail server can never hold up sign-up.
+        \App\Support\Mail\DeferMail::send($this->email, $this->name, new \App\Mail\VerifyEmailMail([
+            'guest'      => $this->name ?: 'there',
+            'verify_url' => \App\Services\Auth\EmailVerificationLink::urlFor($this),
+            'minutes'    => \App\Services\Auth\EmailVerificationLink::ttlMinutes(),
+        ]));
     }
 
     /*----------------------------------------

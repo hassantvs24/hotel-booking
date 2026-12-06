@@ -29,6 +29,13 @@ Schedule::call(fn () => \App\Jobs\SendVendorReminders::dispatchSync())->name('ve
 // "How was your stay?" — one email per booking a day or two after checkout (dispatchSync: no queue worker needed)
 Schedule::call(fn () => \App\Jobs\SendReviewRequests::dispatchSync())->name('review-requests')->dailyAt('10:00')->withoutOverlapping(30);
 
+// Outgoing email is queued on the database connection (see App\Support\Mail\DeferMail) so a slow or dead
+// mail server can never hold up a request. This drains that mail queue every minute instead of a dedicated
+// always-on worker: --stop-when-empty returns at once when there is nothing to send; --max-time caps a run
+// so it never overlaps the next minute. Runs in the background so it does not hold up the other tasks.
+Schedule::command('queue:work database --stop-when-empty --max-time=50 --tries=1')
+    ->name('drain-mail-queue')->everyMinute()->withoutOverlapping()->runInBackground();
+
 // Empty property drafts (nothing typed) left alone for 3 days; a draft with the owner's own content is never removed here
 Schedule::job(new \App\Jobs\DeleteEmptyDrafts)->dailyAt('03:30');
 

@@ -1,7 +1,7 @@
 <?php
 
 namespace App\Services;
-use Illuminate\Support\Facades\Log;
+use App\Support\Mail\DeferMail;
 use Illuminate\Support\Facades\Mail;
 class MailService
 {
@@ -17,14 +17,14 @@ class MailService
 
     public static function sendMail(string $recipient, string $subject, string $view, array $data): bool
     {
-        try {
+        // Deferred past the response (DeferMail) so a slow/dead mail server never blocks the
+        // action that triggered it. The send itself is best-effort; failures are reported, not thrown.
+        DeferMail::defer(function () use ($recipient, $subject, $view, $data) {
             Mail::send($view, $data, function ($message) use ($recipient, $subject) {
                 $message->to($recipient)->subject($subject);
             });
-            return true;
-        } catch (\Exception $e) {
-            Log::error("Email failed to send: " . $e->getMessage());
-            return false;
-        }
+        });
+
+        return true;
     }
 }

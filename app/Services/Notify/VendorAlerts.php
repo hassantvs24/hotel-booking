@@ -91,12 +91,8 @@ class VendorAlerts
                     continue;
                 }
 
-                try {
-                    \Illuminate\Support\Facades\Mail::to($watcher->email, $watcher->name)
-                        ->send(new \App\Mail\RefundStatusMail($base + ['is_admin' => (bool) $watcher->is_admin]));
-                } catch (Throwable $e) {
-                    report($e);   // one bad send must not stop the rest, nor the refund
-                }
+                // Deferred past the response (DeferMail): a slow/dead mail server never blocks the refund action.
+                \App\Support\Mail\DeferMail::send($watcher->email, $watcher->name, new \App\Mail\RefundStatusMail($base + ['is_admin' => (bool) $watcher->is_admin]));
             }
         });
     }

@@ -68,7 +68,7 @@ class BookingAlerts
 
                     // the guest also gets an email (once per booking/cart — we only reach here when a new bell went out)
                     if ($audience === 'guest' && filled($user->email)) {
-                        $this->safely(fn () => \Illuminate\Support\Facades\Mail::to($user->email, $user->name)->send(new \App\Mail\BookingReleasedMail([
+                        $this->safely(fn () => \App\Support\Mail\DeferMail::send($user->email, $user->name, new \App\Mail\BookingReleasedMail([
                             'guest'          => $user->name ?: 'there',
                             'hotel'          => $hotel,
                             'room'           => $room,

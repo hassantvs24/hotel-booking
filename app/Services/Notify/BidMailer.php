@@ -5,9 +5,9 @@ namespace App\Services\Notify;
 use App\Mail\BidUpdateMail;
 use App\Models\RoomRequest;
 use App\Models\User;
+use App\Support\Mail\DeferMail;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 
 /**
  * The email side of an offer/bid update. The bell/real-time alert is sent by BidAlerts/BidStatusNotification;
@@ -39,7 +39,7 @@ class BidMailer
             $bid->loadMissing('room.property', 'user');
             $data = self::build($user, $bid, $event, $audience, $more);
 
-            Mail::to($user->email, $user->name)->send(new BidUpdateMail($data));
+            DeferMail::send($user->email, $user->name, new BidUpdateMail($data));
         } catch (\Throwable $e) {
             Log::warning('Offer email was not sent: ' . $e->getMessage());
         }

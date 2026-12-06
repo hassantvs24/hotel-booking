@@ -6,9 +6,8 @@ use App\Http\Controllers\BaseController;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Mail\WelcomeMail;
 use App\Models\User;
+use App\Support\Mail\DeferMail;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 
 class RegisterController extends BaseController
 {
@@ -30,18 +29,14 @@ class RegisterController extends BaseController
 
             $token = $user->createToken('auth_token')->plainTextToken;
 
-            // A warm hello and a "confirm your email" link. Neither can break sign-up: both are logged and swallowed
-            // on failure, and the account is created and signed in regardless.
-            try {
-                Mail::to($user->email, $user->name)->send(new WelcomeMail([
-                    'guest'    => $user->name ?: 'there',
-                    'home_url' => rtrim((string) config('app.frontend_url'), '/'),
-                ]));
-            } catch (\Throwable $e) {
-                Log::warning('Welcome email was not sent for user ' . $user->id . ': ' . $e->getMessage());
-            }
+            // A warm hello and a "confirm your email" link. Both are deferred past the response and
+            // self-guarded (see DeferMail), so a slow or dead mail server can never delay or break sign-up.
+            DeferMail::send($user->email, $user->name, new WelcomeMail([
+                'guest'    => $user->name ?: 'there',
+                'home_url' => rtrim((string) config('app.frontend_url'), '/'),
+            ]));
 
-            $user->sendEmailVerificationNotification();   // already self-guarded (see User model)
+            $user->sendEmailVerificationNotification();   // deferred + self-guarded (see User model)
 
             return $this->sendSuccess([
                 'user'  => $user,
