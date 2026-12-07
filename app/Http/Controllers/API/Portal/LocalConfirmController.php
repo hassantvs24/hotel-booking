@@ -155,7 +155,8 @@ class LocalConfirmController extends BaseController
             $group->load('bookings.room.property');
 
             foreach ($group->bookings as $booking) {
-                if (in_array($booking->payment_status, ['paid', 'refunded'], true) || $booking->status === 'refunded') continue;
+                // Skip ones already paid/refunded, and ones that were released/cancelled (never revive them).
+                if (in_array($booking->payment_status, ['paid', 'refunded', 'cancelled'], true) || in_array($booking->status, ['refunded', 'cancelled'], true)) continue;
 
                 $booking->update([
                     'status'         => 'approved',
@@ -218,6 +219,12 @@ class LocalConfirmController extends BaseController
 
         if ($booking->payment_status === 'refunded' || $booking->status === 'refunded') {
             return $this->sendSuccess(['message' => 'Already processed.', 'status' => 'refunded']);
+        }
+
+        // A payment that lands after the booking was released (the 30-minute hold expired, or it was cancelled)
+        // must not revive it — the room may already belong to another guest. Matches the real IPN path.
+        if ($booking->status === 'cancelled' || $booking->payment_status === 'cancelled') {
+            return $this->sendError('This booking was released because payment did not arrive in time, so it can no longer be confirmed. Please book again.', [], 409);
         }
 
         DB::transaction(function () use ($booking) {

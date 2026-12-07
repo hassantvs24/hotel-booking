@@ -367,6 +367,19 @@ class PaymentController extends BaseController
             return $this->sendSuccess(['message' => 'Already processed.']);
         }
 
+        // A payment that lands after the booking was released (the 30-minute hold expired, or it was cancelled)
+        // must NOT revive it — the room may already belong to another guest (double-booking). The guest did pay,
+        // so flag it loudly for a manual refund; the booking stays cancelled.
+        if ($booking->status === 'cancelled' || $booking->payment_status === 'cancelled') {
+            Log::critical('Late payment on a released/cancelled booking — refund the guest by hand; the booking stays cancelled', [
+                'booking_number' => $booking->booking_number,
+                'amount'         => $booking->amount,
+                'bank_tran_id'   => $validated['bank_tran_id'] ?? null,
+            ]);
+
+            return $this->sendError('This booking was released because payment did not arrive in time, so it can no longer be confirmed. If you were charged, you will be refunded.', [], 409);
+        }
+
         $alreadyDone = false;
 
         DB::transaction(function () use ($booking, $request, $validated, &$alreadyDone) {
@@ -374,7 +387,8 @@ class PaymentController extends BaseController
             // 5-minute check). The second one waits here, then sees it is done: one payment record, one email.
             $locked = Booking::where('id', $booking->id)->lockForUpdate()->first();
 
-            if (!$locked || in_array($locked->payment_status, ['paid', 'refunded'], true) || $locked->status === 'refunded') {
+            // ...and a release that happens at this very moment wins too: a cancelled booking is never revived.
+            if (!$locked || in_array($locked->payment_status, ['paid', 'refunded', 'cancelled'], true) || in_array($locked->status, ['refunded', 'cancelled'], true)) {
                 $alreadyDone = true;
 
                 return;
@@ -455,6 +469,18 @@ class PaymentController extends BaseController
 
             foreach ($group->bookings as $booking) {
                 if (in_array($booking->payment_status, ['paid', 'refunded'], true) || $booking->status === 'refunded') continue;
+
+                // A released/cancelled booking must not be revived by a late payment (its room may be taken).
+                // The guest did pay, so flag it for a manual refund; leave it cancelled.
+                if ($booking->status === 'cancelled' || $booking->payment_status === 'cancelled') {
+                    Log::critical('Late group payment on a released/cancelled booking — refund by hand; it stays cancelled', [
+                        'booking_number' => $booking->booking_number,
+                        'amount'         => $booking->amount,
+                        'bank_tran_id'   => $validated['bank_tran_id'] ?? null,
+                    ]);
+
+                    continue;
+                }
 
                 $booking->update([
                     'status'         => 'approved',
