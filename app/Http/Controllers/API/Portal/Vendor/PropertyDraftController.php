@@ -255,7 +255,7 @@ class PropertyDraftController extends BaseController
             \App\Models\LegalConsent::recordHostAgreement($request->user(), $draft, $request);
         });
 
-        // Notify all admins
+        // Notify all admins — the bell (real-time / saved)...
         User::admins()->each(fn($admin) =>
             $admin->notify(new AdminNotification(
                 type:    'property',
@@ -267,6 +267,10 @@ class PropertyDraftController extends BaseController
                 channel: 'admin',
             ))
         );
+
+        // ...and an email, deferred past the response (DeferMail) so a slow/dead mail server never holds up
+        // or breaks the submission. Best-effort: a mail failure is swallowed, the application is submitted regardless.
+        \App\Services\Notify\PropertyRequestMailer::toAdmins($draft, $request->user());
 
         return $this->sendSuccess([
             'message'               => 'Your property has been submitted for review. We will notify you once it is approved.',
