@@ -102,6 +102,10 @@ class PropertyNameService
                 channel: 'admin',
             )));
 
+            // ...and an email to the admins, deferred past the response (DeferMail) so a slow/dead mail server
+            // can never hold up or break the owner's request; best-effort, never thrown.
+            PropertyNameMailer::toAdmins($request, $by);
+
             return ['applied' => false, 'request' => $request];
         });
     }
